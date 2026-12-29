@@ -230,9 +230,9 @@ details.card>label{display:block}
   </div>
 
   <div class="card" id="modCard" hidden>
-    <h2>ΔΕΥΤΕΡΟ ΕΓΓΡΑΦΟ <small>προς τον πελάτη της MODULE</small></h2>
+    <h2>ΔΕΥΤΕΡΟ ΕΓΓΡΑΦΟ <small>επιστολή προς MODULE</small></h2>
     <label for="ee">Αριθμός ΕΕ</label><input id="ee" placeholder="π.χ. 1867.26">
-    <label for="attn">Υπόψιν</label><input id="attn" placeholder="π.χ. κ. Παπαδόπουλο">
+    <label for="attn">Προσφώνηση (Αξιότιμε …)</label><input id="attn">
     <label for="req">Σε συνέχεια αιτήματος</label><input id="req" placeholder="π.χ. του κ. Παπαδόπουλου">
     <label for="tdesc">Τεχνική περιγραφή</label><textarea id="tdesc" placeholder="Αν μείνει κενό, μπαίνει η σύντομη περιγραφή έργου"></textarea>
   </div>
@@ -851,10 +851,13 @@ function commonBlocks(d,two){
   const tt=timeTot(d.t_deliv,d.t_dur),dd=s=>/^\d+$/.test(s)?s+(s==='1'?' εργάσιμη ημέρα':' εργάσιμες ημέρες'):s;
   B.push(...sec('Χρόνος υλοποίησης',kv([['Δυνατότητα έναρξης από',grDate(d.t_start)],['Παράδοση υλικών',dd(d.t_deliv)],['Διάρκεια εργασιών',dd(d.t_dur)],['Συνολικός χρόνος, αν οι εργασίες ξεκινούν μετά την παράδοση υλικών',tt?dd(String(tt)):''],['Άτομα συνεργείου',d.t_crew],['Ωράριο εκτέλεσης',d.t_hours]],1)));
   B.push(...sec('Ιδιαιτερότητες έργου',kv(QS.map((q,i)=>[q,[d['q'+i],d['qn'+i]].filter(Boolean).join(' – ')]),1)));
-  B.push(...sec('Παρατηρήσεις και εξαιρέσεις',[...n('Δεν περιλαμβάνονται στην τιμή',d.n_excl),...n(two?'Τι χρειάζεται να παρέχετε':'Τι πρέπει να παρέχει η '+(d.co||'εταιρεία')+' ή ο πελάτης',d.n_prov),...n('Πιθανές πρόσθετες εργασίες και κόστος',d.n_extra),...n('Λοιπές παρατηρήσεις',d.n_other)]));
+  B.push(...sec('Παρατηρήσεις και εξαιρέσεις',[...n('Δεν περιλαμβάνονται στην τιμή',d.n_excl),...n('Τι πρέπει να παρέχει η '+(d.co||'εταιρεία')+' ή ο πελάτης',d.n_prov),...n('Πιθανές πρόσθετες εργασίες και κόστος',d.n_extra),...n('Λοιπές παρατηρήσεις',d.n_other)]));
   const adv=d.o_adv&&/^[\d.,\s]+$/.test(d.o_adv)?d.o_adv+' €':d.o_adv;
   B.push(...sec('Όροι',kv([['Ισχύς προσφοράς',/^\d+$/.test(d.o_valid)?d.o_valid+' ημέρες':d.o_valid],['Εγγύηση εργασιών',d.o_gw],['Εγγύηση υλικών',d.o_gm],['Τρόπος πληρωμής',d.o_pay],['Προκαταβολή',adv],['Τραπεζικός λογαριασμός',two?'':d.p_bank]],1)));
   return B}
+/* προσφώνηση για MODULE: προεπιλογή, αλλάζει από το πεδίο «Προσφώνηση» */
+const ATTN='κύριε Ζερμπίνο';
+const hello=d=>{const a=(d.attn||ATTN).replace(/^Αξιότιμ[εη]\s+/i,'');return {t:'p',x:(/^(κα|κυρία|κ\.α\.)[\s.]/i.test(a)?'Αξιότιμη ':'Αξιότιμε ')+a+',',sp:1}};
 const photoBlocks=()=>photos.length?[{t:'pg'},{t:'h',x:'Φωτογραφίες'},...photos.map(p=>({t:'im',src:p.src,w:p.w,h:p.h}))]:[];
 /* έγγραφο 1: προσφορά του τεχνικού προς την εταιρεία */
 function doc1(d){
@@ -862,6 +865,7 @@ function doc1(d){
   if(d.from)B.push({t:'lh',name:d.from,logo:d.logo,lines:[d.p_act,d.p_addr,d.p_afm&&'ΑΦΜ / ΔΟΥ: '+d.p_afm,d.p_gemi&&'Αρ. ΓΕΜΗ: '+d.p_gemi,[d.p_tel&&'Τηλ.: '+d.p_tel,d.p_mail&&'Email: '+d.p_mail].filter(Boolean).join(' – ')].filter(Boolean)});
   B.push({t:'bar',x:'ΟΙΚΟΝΟΜΙΚΗ ΠΡΟΣΦΟΡΑ'});
   B.push(...kv([['Αριθμός προσφοράς',d.no],['Ημερομηνία',grDate(d.date)],['Προς',d.co==='3DFM'&&d.p_afm.includes('801185063')?'':[ci.full,...ci.lines].filter(Boolean).join('\n')],['Πελάτης / έργο',d.client],['Διεύθυνση έργου',d.addr],['Θέμα',d.subj]]));
+  if(d.co==='MODULE')B.push(hello(d));
   B.push({t:'p',x:'Σας ευχαριστούμε για τη ζήτησή σας και σας υποβάλλουμε την παρακάτω προσφορά.'});
   const base=[{k:'i',h:'Α/Α',w:7,a:'c',keep:1},{k:'n',h:'Περιγραφή',w:36,keep:1},{k:'u',h:'Μονάδα',w:11,a:'c'},{k:'q',h:'Ποσότητα',w:14,a:'c'},{k:'p',h:'Τιμή μονάδας (€)',w:12,a:'r'},{k:'t',h:'Σύνολο (€)',w:13,a:'r'}];
   B.push({t:'h',x:'Εργασίες'},tbl([...base,{k:'hr',h:'Εργατοώρες',w:16,a:'c'},{k:'cm',h:'Σχόλια',w:18}],d.w,[['Σύνολο εργασιών',money(c.work)]]));
@@ -873,8 +877,8 @@ function doc1(d){
 function doc2(d){
   const B=[],pv=d.c.vat===0?' €':' € + ΦΠΑ';
   B.push({t:'cv',lines:['Οικονομική Προσφορά',d.client,d.ee&&'ΕΕ '+d.ee.replace(/^\s*ΕΕ\s*/i,''),'',grDate(d.date)].filter(x=>x!==undefined&&x!==null&&!(x===''&&!d.date)).filter((x,i)=>x||i===3||i===4)},{t:'pg'});
-  B.push({t:'p',x:d.attn?(/^(κα|κυρία|κ\.α\.)[\s.]/i.test(d.attn)?'Αξιότιμη ':'Αξιότιμε ')+d.attn+',':'Αξιότιμε πελάτη,',sp:1});
-  const what=d.subj?' για «'+d.subj+'»':d.addr?' για εργασίες':'',where=d.addr?' στις εγκαταστάσεις σας, '+d.addr:'';
+  B.push(hello(d));
+  const what=d.subj?' για «'+d.subj+'»':d.client||d.addr?' για εργασίες':'',cl=[d.client,d.addr].filter(Boolean).join(', '),where=cl?' στις εγκαταστάσεις του πελάτη '+cl:'';
   B.push({t:'p',x:'Σε συνέχεια σχετικού '+(d.req?'αιτήματος '+d.req:'αιτήματός σας')+what+where+', διαμορφώσαμε την κάτωθι προσφορά:',sp:1});
   const td=d.tdesc||d.subj;if(td)B.push({t:'h',x:'Τεχνική περιγραφή'},...td.split('\n').filter(x=>x.trim()).map(x=>({t:'p',x})));
   B.push({t:'bar',x:'Οικονομική πρόταση',g:1},{t:'p',x:'Για τις ανωτέρω εργασίες τα κόστη αναλύονται ως εξής:'});
@@ -989,7 +993,7 @@ $('make').onclick=async()=>{
   $('make').disabled=true;say('Δημιουργία…');
   try{
     const d=collect(),n=baseName(d),list=[['Προσφορά τεχνικού'+(d.co?' προς '+d.co:''),'QUOTATION '+n,doc1(d),false]];
-    if(d.co==='MODULE')list.push(['Προσφορά προς τον πελάτη','QUOTATION '+n+' CLIENT',doc2(d),true]);
+    if(d.co==='MODULE')list.push(['Επιστολή προσφοράς προς MODULE','QUOTATION '+n+' CLIENT',doc2(d),true]);
     outs=[];
     for(const [title,name,bl,grey] of list)outs.push({title,name,pdf:await makePdf(bl,grey),docx:await makeDocx(bl,grey)});
     /* μνήμη συσκευής: αριθμός, τιμές, επιλογές */
@@ -1038,13 +1042,13 @@ document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const el
 function reset(tech){
   IDS.forEach(i=>$(i).value='');works.splice(0).forEach(r=>r.el.remove());mats.splice(0).forEach(r=>r.el.remove());photos.length=0;drawThumbs();padT.clear();
   autoAddr='';autoNo='';autoSigner='';lastAutoClient='';companyFor='';setCompany(null);onClient();outs=[];$('done').hidden=true;$('draftnote').hidden=true;say('');
-  $('date').value=today();$('vat').value='24';$('tech').value=tech||'';profKey='';PROF.forEach(i=>$(i).value='');profLogo='';loadProf();addLine('w');addLine('m');totals();store.del('draft')}
+  $('date').value=today();$('vat').value='24';$('attn').value=ATTN;$('tech').value=tech||'';profKey='';PROF.forEach(i=>$(i).value='');profLogo='';loadProf();addLine('w');addLine('m');totals();store.del('draft')}
 $('newb').onclick=()=>{$('confirm').hidden=false;$('newb').hidden=true};
 $('no2').onclick=()=>{$('confirm').hidden=true;$('newb').hidden=false};
 $('yes').onclick=()=>{reset($('tech').value.trim());$('no2').onclick();window.scrollTo(0,0)};
 {const s=getJ('draft',null);reset(store.get('last')||'');
  if(s&&s.f){IDS.forEach(i=>{if(s.f[i]!==undefined)$(i).value=s.f[i]});profKey='';PROF.forEach(i=>$(i).value='');autoNo=s.autoNo||'';autoSigner=s.autoSigner||'';autoAddr=s.autoAddr||'';
-  const no=$('no').value;loadProf();$('no').value=no;
+  if(!$('attn').value)$('attn').value=ATTN;const no=$('no').value;loadProf();$('no').value=no;
   lastAutoClient=findClient()?findClient().name:'';setCompany(COMPANIES.find(c=>c.name===s.co)||null,s.ca);companyFor=lastAutoClient;onClient();
   works.splice(0).forEach(r=>r.el.remove());mats.splice(0).forEach(r=>r.el.remove());(s.w.length?s.w:[null]).forEach(v=>addLine('w',v));s.m.forEach(v=>addLine('m',v));totals();setJ('draft',s);$('draftnote').hidden=false}}
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
