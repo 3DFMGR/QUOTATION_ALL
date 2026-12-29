@@ -1,6 +1,6 @@
 /* Αποθηκεύει την εφαρμογή στο κινητό ώστε να δουλεύει χωρίς σήμα.
    Όταν αλλάζετε κάτι, ανεβάστε την έκδοση (VERSION) για να ενημερωθούν τα κινητά. */
-const VERSION='prosfora-all-v13';
+const VERSION='prosfora-all-v14';
 const FILES=[
   './',
   'apple-touch-icon.png',
