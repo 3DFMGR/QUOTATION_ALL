@@ -647,7 +647,7 @@ const QS=['Απαιτείται διακοπή ρεύματος, νερού ή �
 const DAYS=['1','2','3','4','5','7','10','15','20','30'];
 const LISTS={
   p_act:['Ηλεκτρομηχανολογικές εφαρμογές','Κλιματισμός / Ψύξη','Υδραυλικές εγκαταστάσεις','Ηλεκτρολογικές εγκαταστάσεις','Αποφράξεις'],
-  subj:['Αντικατάσταση κλιματιστικής μονάδας','Επισκευή κλιματιστικής μονάδας','Αποκατάσταση διαρροής','Απόφραξη αποχέτευσης','Αποκατάσταση αντλητικού συστήματος','Υδραυλικές εργασίες','Ηλεκτρολογικές εργασίες'],
+  subj:['Αντικατάσταση κλιματιστικής μονάδας','Επισκευή κλιματιστικής μονάδας','Αποκατάσταση διαρροής','Απόφραξη αποχέτευσης','Αποκατάσταση αντλητικού συστήματος','Υδραυλικές εργασίες','Ψυκτικές εργασίες','Ηλεκτρολογικές εργασίες'],
   misc:['20','30','40','50','100'],vat:['24','13','6','0'],
   t_deliv:['Άμεσα διαθέσιμα',...DAYS],t_dur:DAYS,t_crew:['1','2','3','4','5','6'],t_hours:['Εργάσιμο ωράριο','Απόγευμα / νύχτα','Σαββατοκύριακο','Μεικτό'],
   n_excl:['Οικοδομικές αποκαταστάσεις','Βαψίματα','Ηλεκτρολογική παροχή','Σκαλωσιά ή ανυψωτικό μέσο','Άδειες και τέλη','Απομάκρυνση μπαζών','Εργασία εκτός ωραρίου','Ό,τι δεν αναφέρεται ρητά στην προσφορά'],
@@ -824,6 +824,11 @@ const bldStd=name=>{const c=mnorm($('client').value),a=mnorm($('addr').value),w=
 const reprice=()=>{works.forEach(r=>r.reprice());totals()};
 /* αφαιρέθηκαν από τη λίστα: να μην επιστρέφουν από το ιστορικό της συσκευής */
 const GONE=["Συντήρηση ηλιακού θερμοσίφωνα", "Προληπτική συντήρηση υδραυλικών", "Συντήρηση κλιματιστικού split", "Προληπτική συντήρηση κλιματισμού", "Συντήρηση λέβητα / καυστήρα", "Μέτρηση καυσαερίων λέβητα", "Προληπτική συντήρηση ηλεκτρολογικών"];
+/* ειδικότητα ανά κωδικό τεχνικού: ποιες κατηγορίες εργασιών βλέπει στη λίστα. Όποιος λείπει, τις βλέπει όλες */
+const TRADE=(()=>{const o={};[['Υδραυλικά','MPS,AIDINIS,KKS,VSS,DRAIN TECH,ALFA APOFRAKTIKI,ALPHA GROUP'],['Κλιματισμός','AMS,HTS,AIR2AIR,GAS,VKS,PAS,SGS,XSS,KPS,DYR,HSS,TKS,MASTERCLIMA,DAIKIN HELLAS'],['Λέβητες','GIS,TKS'],['Ηλεκτρολογικά','AKS,KAKARIS']].forEach(([c,l])=>l.split(',').forEach(k=>(o[k]=o[k]||[]).push(c)));return o})();
+const tradesOf=()=>{const c=techCode($('tech').value).toUpperCase();if(!c)return null;const t=TRADE[c]||uniq(c.split(' ').flatMap(x=>TRADE[x]||[]));return t.length?t:null};
+const worksFor=()=>{const t=tradesOf();return t?WORKS.filter(w=>t.includes(w[3])):WORKS};
+const wHist=()=>'w:'+techCode($('tech').value);
 const workOf=n=>{const k=mnorm(n);return k?WORKS.find(p=>mnorm(p[0])===k):null};
 const UPG=a=>a.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const matOf=n=>{const k=mnorm(n);return k?PRICES.find(p=>mnorm(p[0])===k):null};
@@ -837,20 +842,20 @@ function addLine(type,v){
   const det=document.createElement('details'),g=document.createElement('div');g.className='g';det.innerHTML='<summary>Περισσότερα πεδία</summary>';det.append(g);
   const r={el,n,u,q,p,tot,type};
   if(isM){const [a,b]=fld('Μάρκα / μοντέλο'),[c,d]=fld('Διαθεσιμότητα');
-    const w=document.createElement('div'),l=document.createElement('label'),s=document.createElement('select');w.className='f wide';l.textContent='Υλικό από';s.id='f'+(++seq);l.htmlFor=s.id;s.innerHTML='<option value="">Συνεργάτη</option><option value="s">Προμηθευτή</option>';w.append(l,s);
-    Object.assign(r,{br:b,av:d,src:s});g.append(a,c,w)}
+    const w=document.createElement('div'),l=document.createElement('label'),s=document.createElement('select');w.className='f wide';l.textContent='Υλικό συνεργάτη ή προμηθευτή';s.id='f'+(++seq);l.htmlFor=s.id;s.innerHTML='<option value="">Συνεργάτη</option><option value="s">Προμηθευτή</option>';w.append(l,s);
+    Object.assign(r,{br:b,av:d,src:s,srcBox:w});s.addEventListener('change',()=>{r.srcSet=true});g.append(a,c)}
   else{const [a,b]=fld('Εργατοώρες (εκτίμηση)',{dec:1}),[c,d]=fld('Σχόλια');Object.assign(r,{hr:b,cm:d});g.append(a,c)}
   const foot=document.createElement('div');foot.className='foot';const rm=document.createElement('button');rm.type='button';rm.className='rm';rm.textContent='Αφαίρεση';foot.append(document.createElement('span'),rm);
-  el.append(w1,w2,w3,w4,w5,det,foot);$(isM?'mats':'works').append(el);arr.push(r);
+  el.append(w1,w2,w3,w4,w5,...(r.srcBox?[r.srcBox]:[]),det,foot);$(isM?'mats':'works').append(el);arr.push(r);
   let aU='',aP='',aS=false;
   const onName=()=>{const bp=isM||!n.value.trim()?'':bldPrice(n.value),bs=isM||!n.value.trim()?null:bldStd(n.value),w=!isM&&workOf(n.value),x=isM?matOf(n.value):w?[w[0],w[1],'',w[2]]:null,m=getJ('prices',{})[priceKey(type,n.value)]||{};
     const nu=x?x[1]:(m.u||''),np=bp||(bs!==null?money(bs):x&&x[3]!=null?money(x[3]):w&&/^Προληπτική/.test(w[0])?'':(m.p||''));
     if(!u.value||u.value===aU){u.value=nu;aU=nu}
     if(!p.value||p.value===aP){p.value=np;aP=np}
-    if(isM){if(x&&!r.src.value){r.src.value='s';aS=true}else if(!x&&aS){r.src.value='';aS=false}}
+    if(isM&&!r.srcSet){if(x&&!r.src.value){r.src.value='s';aS=true}else if(!x&&aS){r.src.value='';aS=false}}
     hint.textContent=[x&&x[2]?'Κωδ. Κανελλάκη '+x[2]:'',bp&&p.value===bp?'Το κόστος σου για αυτό το κτίριο, μπορείς να το αλλάξεις':bs!==null&&p.value===money(bs)?'Ενδεικτικό κόστος για αυτό το κτίριο, μπορείς να το αλλάξεις':x&&x[3]!=null&&p.value===money(x[3])?(isM?'Τιμή καταλόγου, μπορείς να την αλλάξεις':'Σύνηθες κόστος, μπορείς να το αλλάξεις'):m.p&&p.value===m.p?'Συμπληρώθηκε η τελευταία σου τιμή':''].filter(Boolean).join(' · ')};
   r.reprice=()=>{if(n.value.trim())onName()};
-  PICK[n.id]={title:isM?'Υλικό':'Εργασία',groups:()=>isM?[['ΔΙΚΑ ΣΟΥ',hist('m').filter(z=>!matOf(z))],...uniq(PRICES.map(x=>x[4])).map(c=>[c.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),PRICES.filter(x=>x[4]===c).map(x=>x[0])])]:[['ΔΙΚΑ ΣΟΥ',hist('w').filter(z=>!workOf(z)&&!GONE.includes(z))],...uniq(WORKS.map(x=>x[3])).map(c=>[UPG(c),WORKS.filter(x=>x[3]===c).map(x=>x[0])])],after:onName};
+  PICK[n.id]={title:isM?'Υλικό':'Εργασία',groups:()=>isM?[['ΔΙΚΑ ΣΟΥ',hist('m').filter(z=>!matOf(z))],...uniq(PRICES.map(x=>x[4])).map(c=>[c.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),PRICES.filter(x=>x[4]===c).map(x=>x[0])])]:[['ΔΙΚΑ ΣΟΥ',hist(wHist()).filter(z=>!workOf(z)&&!GONE.includes(z))],...uniq(worksFor().map(x=>x[3])).map(c=>[UPG(c),worksFor().filter(x=>x[3]===c).map(x=>x[0])])],after:onName};
   PICK[u.id]={title:'Μονάδα',groups:()=>[['ΜΟΝΑΔΕΣ',isM?UM:UW]]};
   makeCombo(n.id);makeCombo(u.id);
   if(isM){PICK[r.av.id]={title:'Διαθεσιμότητα',groups:()=>withHist('av','ΕΠΙΛΟΓΕΣ',['Άμεσα διαθέσιμο','2-3 εργάσιμες','5 εργάσιμες','10 εργάσιμες','Κατόπιν παραγγελίας'])};makeCombo(r.av.id);
@@ -1063,7 +1068,7 @@ $('make').onclick=async()=>{
     /* μνήμη συσκευής: αριθμός, τιμές, επιλογές */
     if(d.no&&!foreign(d.no)){const sp=x=>/^(.*?)(\d+)\D*$/.exec(x||''),o=sp(lastNo()),n=sp(d.no);
       if(n&&!(o&&o[1]===n[1]&&+o[2]>+n[2]))store.set(noKey(),d.no)}autoNo='';
-    const pr=getJ('prices',{});[...works,...mats].forEach(r=>{if(r.n.value.trim()){remember(r.type,r.n.value);if(r.p.value.trim())pr[priceKey(r.type,r.n.value)]={p:r.p.value.trim(),u:r.u.value.trim()}}if(r.br)remember('br',r.br.value);if(r.av)remember('av',r.av.value)});setJ('prices',pr);
+    const pr=getJ('prices',{});[...works,...mats].forEach(r=>{if(r.n.value.trim()){remember(r.type==='w'?wHist():r.type,r.n.value);if(r.p.value.trim())pr[priceKey(r.type,r.n.value)]={p:r.p.value.trim(),u:r.u.value.trim()}}if(r.br)remember('br',r.br.value);if(r.av)remember('av',r.av.value)});setJ('prices',pr);
     const bl=getJ('bld',{});works.forEach(r=>{const k=r.n.value.trim()&&bldKey(r.n.value),v=num(r.p.value);if(!k||v===null)return;const w=workOf(r.n.value),b=bldStd(r.n.value),std=b!==null?b:w?w[2]:null;if(std===v)delete bl[k];else bl[k]=money(v)});setJ('bld',bl);
     ['client','addr','tech',...Object.keys(LISTS).filter(k=>!MULTI.includes(k))].forEach(k=>remember(k,$(k).value));
     MULTI.forEach(k=>$(k).value.split('\n').forEach(l=>remember(k,l)));
