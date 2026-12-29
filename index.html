@@ -756,7 +756,10 @@ function bump(s){const m=/^(.*?)(\d+)(\D*)$/.exec(s||'');return m?m[1]+String(+m
 /* ο ίδιος μετρητής για κωδικό και ονόματα (AMS = Μάνεσης / Υμέρ) */
 function techCode(t){t=String(t||'').trim();if(!t)return '';return (TFN[tkey(t)]||greeklish(isKnownTech(t)?t:guessSurname(t))).replace(/[^\p{L}\d]+/gu,' ').trim()}
 const noKey=()=>'no:'+techCode($('tech').value);
-function nextNo(){const c=techCode($('tech').value),v=bump(store.get(noKey()))||(c?c+'-':'')+'001';if(!$('no').value||$('no').value===autoNo){$('no').value=v;autoNo=v}}
+let noCode='',noMap={}; /* noMap: αριθμοί που πήραν οι τεχνικοί μέσα στην ίδια προσφορά */
+function nextNo(){const c=techCode($('tech').value);
+  if(noCode&&noCode!==c){if(store.get('no:'+noCode)!==$('no').value)noMap[noCode]=$('no').value;else delete noMap[noCode];$('no').value='';if(noMap[c]){$('no').value=noMap[c];autoNo='';noCode=c;return}}
+  noCode=c;const v=bump(store.get(noKey()))||(c?c+'-':'')+'001';if(!$('no').value||$('no').value===autoNo){$('no').value=v;autoNo=v}}
 
 /* ===== γραμμές ===== */
 let seq=0;const works=[],mats=[];
@@ -1041,14 +1044,14 @@ document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const el
 /* ===== νέα προσφορά / εκκίνηση ===== */
 function reset(tech){
   IDS.forEach(i=>$(i).value='');works.splice(0).forEach(r=>r.el.remove());mats.splice(0).forEach(r=>r.el.remove());photos.length=0;drawThumbs();padT.clear();
-  autoAddr='';autoNo='';autoSigner='';lastAutoClient='';companyFor='';setCompany(null);onClient();outs=[];$('done').hidden=true;$('draftnote').hidden=true;say('');
+  autoAddr='';autoNo='';noCode='';noMap={};autoSigner='';lastAutoClient='';companyFor='';setCompany(null);onClient();outs=[];$('done').hidden=true;$('draftnote').hidden=true;say('');
   $('date').value=today();$('vat').value='24';$('attn').value=ATTN;$('tech').value=tech||'';profKey='';PROF.forEach(i=>$(i).value='');profLogo='';loadProf();addLine('w');addLine('m');totals();store.del('draft')}
 $('newb').onclick=()=>{$('confirm').hidden=false;$('newb').hidden=true};
 $('no2').onclick=()=>{$('confirm').hidden=true;$('newb').hidden=false};
 $('yes').onclick=()=>{reset($('tech').value.trim());$('no2').onclick();window.scrollTo(0,0)};
 {const s=getJ('draft',null);reset(store.get('last')||'');
  if(s&&s.f){IDS.forEach(i=>{if(s.f[i]!==undefined)$(i).value=s.f[i]});profKey='';PROF.forEach(i=>$(i).value='');autoNo=s.autoNo||'';autoSigner=s.autoSigner||'';autoAddr=s.autoAddr||'';
-  if(!$('attn').value)$('attn').value=ATTN;const no=$('no').value;loadProf();$('no').value=no;
+  if(!$('attn').value)$('attn').value=ATTN;const no=$('no').value;loadProf();$('no').value=no;noMap={};
   lastAutoClient=findClient()?findClient().name:'';setCompany(COMPANIES.find(c=>c.name===s.co)||null,s.ca);companyFor=lastAutoClient;onClient();
   works.splice(0).forEach(r=>r.el.remove());mats.splice(0).forEach(r=>r.el.remove());(s.w.length?s.w:[null]).forEach(v=>addLine('w',v));s.m.forEach(v=>addLine('m',v));totals();setJ('draft',s);$('draftnote').hidden=false}}
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
