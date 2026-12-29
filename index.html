@@ -959,8 +959,8 @@ $('make').onclick=async()=>{
   if(!window.jspdf||!window.html2canvas)return say('Δεν φορτώθηκε το εργαλείο PDF. Άνοιξε ξανά την εφαρμογή.','err');
   $('make').disabled=true;say('Δημιουργία…');
   try{
-    const d=collect(),n=baseName(d),list=[['Προσφορά τεχνικού'+(d.co?' προς '+d.co:''),'PROSFORA '+n,doc1(d),false]];
-    if(d.co==='MODULE')list.push(['Προσφορά προς τον πελάτη','PROSFORA PELATI '+n,doc2(d),true]);
+    const d=collect(),n=baseName(d),list=[['Προσφορά τεχνικού'+(d.co?' προς '+d.co:''),'QUOTATION '+n,doc1(d),false]];
+    if(d.co==='MODULE')list.push(['Προσφορά προς τον πελάτη','QUOTATION '+n+' CLIENT',doc2(d),true]);
     outs=[];
     for(const [title,name,bl,grey] of list)outs.push({title,name,pdf:await makePdf(bl,grey),docx:await makeDocx(bl,grey)});
     /* μνήμη συσκευής: αριθμός, τιμές, επιλογές */
