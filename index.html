@@ -802,11 +802,15 @@ $('p_logo').onchange=async e=>{try{profLogo=(await shrink(e.target.files[0],360,
 function bump(s){const m=/^(.*?)(\d+)(\D*)$/.exec(s||'');return m?m[1]+String(+m[2]+1).padStart(m[2].length,'0')+m[3]:''}
 /* ο ίδιος μετρητής για κωδικό και ονόματα (AMS = Μάνεσης / Υμέρ) */
 function techCode(t){t=String(t||'').trim();if(!t)return '';return (TFN[tkey(t)]||greeklish(isKnownTech(t)?t:guessSurname(t))).replace(/[^\p{L}\d]+/gu,' ').trim()}
+/* αριθμός που ανήκει στη σειρά άλλου τεχνικού (π.χ. AMS-003 στον MPS) δεν μετράει */
+let CODES=null;
+const foreign=no=>{CODES=CODES||new Set(TECHS.map(techCode).filter(Boolean));const p=String(no||'').split('-');return p.length>1&&CODES.has(p[0].trim())&&p[0].trim()!==techCode($('tech').value)};
+const lastNo=()=>{const v=store.get(noKey());return foreign(v)?'':v};
 const noKey=()=>'no:'+techCode($('tech').value);
 let noCode='',noMap={}; /* noMap: αριθμοί που πήραν οι τεχνικοί μέσα στην ίδια προσφορά */
 function nextNo(){const c=techCode($('tech').value);
   if(noCode&&noCode!==c){if(store.get('no:'+noCode)!==$('no').value)noMap[noCode]=$('no').value;else delete noMap[noCode];$('no').value='';if(noMap[c]){$('no').value=noMap[c];autoNo='';noCode=c;return}}
-  noCode=c;const v=bump(store.get(noKey()))||(c?c+'-':'')+'001';if(!$('no').value||$('no').value===autoNo){$('no').value=v;autoNo=v}}
+  noCode=c;const v=bump(lastNo())||(c?c+'-':'')+'001';if(!$('no').value||$('no').value===autoNo){$('no').value=v;autoNo=v}}
 
 /* ===== γραμμές ===== */
 let seq=0;const works=[],mats=[];
@@ -1057,7 +1061,7 @@ $('make').onclick=async()=>{
     outs=[];
     for(const [title,name,bl,grey,wordOnly] of list)outs.push({title,name,pdf:wordOnly?null:await makePdf(bl,grey),docx:await makeDocx(bl,grey)});
     /* μνήμη συσκευής: αριθμός, τιμές, επιλογές */
-    if(d.no){const sp=x=>/^(.*?)(\d+)\D*$/.exec(x||''),o=sp(store.get(noKey())),n=sp(d.no);
+    if(d.no&&!foreign(d.no)){const sp=x=>/^(.*?)(\d+)\D*$/.exec(x||''),o=sp(lastNo()),n=sp(d.no);
       if(n&&!(o&&o[1]===n[1]&&+o[2]>+n[2]))store.set(noKey(),d.no)}autoNo='';
     const pr=getJ('prices',{});[...works,...mats].forEach(r=>{if(r.n.value.trim()){remember(r.type,r.n.value);if(r.p.value.trim())pr[priceKey(r.type,r.n.value)]={p:r.p.value.trim(),u:r.u.value.trim()}}if(r.br)remember('br',r.br.value);if(r.av)remember('av',r.av.value)});setJ('prices',pr);
     const bl=getJ('bld',{});works.forEach(r=>{const k=r.n.value.trim()&&bldKey(r.n.value),v=num(r.p.value);if(!k||v===null)return;const w=workOf(r.n.value),b=bldStd(r.n.value),std=b!==null?b:w?w[2]:null;if(std===v)delete bl[k];else bl[k]=money(v)});setJ('bld',bl);
@@ -1114,7 +1118,7 @@ $('no2').onclick=()=>{$('confirm').hidden=true;$('newb').hidden=false};
 $('yes').onclick=()=>{reset($('tech').value.trim());$('no2').onclick();window.scrollTo(0,0)};
 function restore(s){
   reset(s.f.tech||'');IDS.forEach(i=>{if(s.f[i]!==undefined)$(i).value=s.f[i]});profKey='';PROF.forEach(i=>$(i).value='');autoNo=s.autoNo||'';autoSigner=s.autoSigner||'';autoAddr=s.autoAddr||'';
-  if(!$('attn').value)$('attn').value=ATTN;const no=$('no').value;loadProf();$('no').value=no;noMap={};
+  if(!$('attn').value)$('attn').value=ATTN;const no=$('no').value;loadProf();$('no').value=foreign(no)?'':no;if(!no||foreign(no))nextNo();noMap={};
   lastAutoClient=findClient()?findClient().name:'';setCompany(COMPANIES.find(c=>c.name===s.co)||null,s.ca);companyFor=lastAutoClient;onClient();
   works.splice(0).forEach(r=>r.el.remove());mats.splice(0).forEach(r=>r.el.remove());(s.w.length?s.w:[null]).forEach(v=>addLine('w',v));s.m.forEach(v=>addLine('m',v));totals();setJ('draft',s);$('draftnote').hidden=false}
 /* στο άνοιγμα: αν υπάρχει προηγούμενη προσφορά, ρωτά συνέχεια ή νέα */
