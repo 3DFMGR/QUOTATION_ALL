@@ -196,6 +196,7 @@ details.card>label{display:block}
 #sheet .cover{padding-top:215px;text-align:center;font-size:30px;font-weight:700;line-height:1.5}
 #sheet .cover p{margin:0 0 6px}
 #sheet .sg{margin-top:18px}#sheet .sg img{max-height:80px;max-width:240px;display:block;margin:4px 0}#sheet .sg.right{margin-left:55%;text-align:center}#sheet .sg.right img{margin:4px auto}
+.saves{display:grid;gap:8px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -1433,7 +1434,7 @@ function tbl(cols,rows,foot){cols=cols.filter(c=>c.keep||rows.some(r=>r[c.k]));c
   return {t:'tb',cols:cols.map(c=>({h:c.h,a:c.a,w:c.w/s})),rows:rows.map(r=>cols.map(c=>r[c.k]||'')),foot}}
 function collect(){
   const d={};IDS.forEach(i=>d[i]=$(i).value.trim());PROF.forEach(i=>d[i]=$(i).value.trim());d.logo=profLogo;
-  const L=r=>{const t=lineTot(r),q=num(r.q.value),p=num(r.p.value);return {n:r.n.value.trim(),u:r.u.value.trim(),q:q===null?(p===null?'':'1'):qf(q),p:p===null?'':money(p),t:t===null?'':money(t),v:t,hr:r.hr?r.hr.value.trim():'',cm:r.cm?r.cm.value.trim():'',br:r.br?r.br.value.trim():'',av:r.av?r.av.value.trim():''}};
+  const L=r=>{const t=lineTot(r),q=num(r.q.value),p=num(r.p.value);return {n:r.n.value.trim(),u:r.u.value.trim(),q:q===null?(p===null?'':'1'):qf(q),p:p===null?'':money(p),t:t===null?'':money(t),v:t,hr:r.hr?r.hr.value.trim():'',cm:r.cm?r.cm.value.trim():'',br:r.br?r.br.value.trim():'',av:r.av?r.av.value.trim():'',src:r.src?r.src.value:'',np:p===null?'':p,nq:q===null?(p===null?'':1):q}};
   d.w=works.map(L).filter(r=>r.n||r.v!==null).map((r,i)=>({...r,i:String(i+1),n:r.n||'Εργασία'}));
   d.m=mats.map(L).filter(r=>r.n||r.v!==null).map((r,i)=>({...r,i:String(i+1),n:r.n||'Υλικό'}));
   d.c=calc();d.sig=padT.img();d.from=d.p_name||d.tech;return d}
@@ -1499,6 +1500,95 @@ async function makePdf(blocks,grey){
   return pdf.output('blob')}
 
 
+/* ===== Word στο πρότυπο της MODULE και Excel, για συγκεκριμένους τεχνικούς ===== */
+const OFFICE=['AMS','SGS'];
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function zipStore(files,type){const enc=new TextEncoder(),out=[],cd=[];let off=0;
+  for(const [name,data] of files){const n=enc.encode(name),d=typeof data==='string'?enc.encode(data):data;let c=~0;for(let i=0;i<d.length;i++)c=CRC[(c^d[i])&255]^(c>>>8);c=~c>>>0;
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x800,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,n.length,true);
+    const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint16(14,0x21,true);e.setUint32(16,c,true);e.setUint32(20,d.length,true);e.setUint32(24,d.length,true);e.setUint16(28,n.length,true);e.setUint32(42,off,true);
+    out.push(h.buffer,n,d);cd.push(e.buffer,n);off+=30+n.length+d.length}
+  const sz=cd.reduce((a,x)=>a+x.byteLength,0),z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,sz,true);z.setUint32(16,off,true);
+  return new Blob([...out,...cd,z.buffer],{type})}
+const XH='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',XR='http://schemas.openxmlformats.org/officeDocument/2006/relationships',XP='http://schemas.openxmlformats.org/package/2006/',XA='http://schemas.openxmlformats.org/drawingml/2006/',XCT='application/vnd.openxmlformats-officedocument.';
+const xmlT=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const imgDims=src=>new Promise(r=>{const i=new Image();i.onload=()=>r([i.naturalWidth,i.naturalHeight]);i.onerror=()=>r([0,0]);i.src=src});
+const b64u=src=>{const bin=atob(src.split(',')[1]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u};
+const imgExt=src=>src.startsWith('data:image/png')?'png':'jpeg';
+const picXml=(id,rid,cx,cy)=>'<pic:pic xmlns:pic="'+XA+'picture"><pic:nvPicPr><pic:cNvPr id="'+id+'" name="i'+id+'"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>';
+/* όροι και παρατηρήσεις σε απλές γραμμές «τίτλος: κείμενο» */
+function flatNotes(d){const o=[];let h='';for(const b of commonBlocks(d)){if(b.t==='kv')b.rows.forEach(r=>o.push(r[0]+': '+r[1]));else if(b.t==='p')h=b.x;else if(b.t==='li')o.push((h?h+': ':'')+b.x)}return o}
+async function makeModuleDocx(d){
+  const media=[],t=(s,rp)=>'<w:r>'+(rp?'<w:rPr>'+rp+'</w:rPr>':'')+String(s).split('\n').map((l,i)=>(i?'<w:br/>':'')+'<w:t xml:space="preserve">'+xmlT(l)+'</w:t>').join('')+'</w:r>',B='<w:b/><w:bCs/>',BU=B+'<w:u w:val="single"/>';
+  const p=(inner='',pp='')=>'<w:p>'+(pp?'<w:pPr>'+pp+'</w:pPr>':'')+inner+'</w:p>',cv=s=>p(s?t(s,'<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>'+B+'<w:sz w:val="56"/><w:szCs w:val="56"/>'):'<w:r><w:rPr><w:sz w:val="56"/></w:rPr></w:r>','<w:spacing w:after="80" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/>');
+  const pic=async(src,mw,mh)=>{const [w,h]=await imgDims(src);if(!w)return '';const k=Math.min(mw/w,mh/h),cx=Math.round(w*k*9525),cy=Math.round(h*k*9525);media.push([imgExt(src),b64u(src)]);const n=media.length;
+    return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+n+'" name="Εικόνα '+n+'"/><a:graphic xmlns:a="'+XA+'main"><a:graphicData uri="'+XA+'picture">'+picXml(n,'rIm'+n,cx,cy)+'</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>'};
+  const bd=x=>'<w:tbl'+x+'>'+['top','left','bottom','right','insideH','insideV'].map(s=>'<w:'+s+' w:val="single" w:sz="4" w:space="0" w:color="auto"/>').join('')+'</w:tbl'+x+'>';
+  const cell=(w,inner,g)=>'<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+(g?'<w:shd w:val="clear" w:color="auto" w:fill="D9D9D9"/>':'')+'</w:tcPr>'+inner+'</w:tc>';
+  const table=(ws,ind,rows)=>'<w:tbl><w:tblPr><w:tblW w:w="'+ws.reduce((a,b)=>a+b)+'" w:type="dxa"/><w:tblInd w:w="'+ind+'" w:type="dxa"/>'+bd('Borders')+'<w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>'+ws.map(w=>'<w:gridCol w:w="'+w+'"/>').join('')+'</w:tblGrid>'+rows.join('')+'</w:tbl>';
+  const W=[630,4222,1276,2409],row=(c,h,o={})=>'<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="'+h+'"/>'+(o.g?'<w:tblHeader/>':'')+'</w:trPr>'+c.map((x,i)=>cell(W[i],p(x===''?'':t(x,o.g||o.b&&i===1?B:'')),o.g)).join('')+'</w:tr>';
+  const pv=d.c.vat===0?'€':'€ + ΦΠΑ',ka=r=>r.q+(r.u&&r.u!=="κατ' αποκοπή"?' '+r.u:''),list=[...d.w,...d.m].map(r=>[r.n+(r.br?' ('+r.br+')':''),ka(r),r.t?r.t+pv:'']);
+  if(d.c.misc)list.push(['Μικροϋλικά, αναλώσιμα, απρόοπτα','',money(d.c.misc)+pv]);
+  const where=[d.client,d.addr].filter(Boolean).join(', '),td=d.tdesc||d.subj;
+  let b=p()+p()+p()+cv('')+cv('Οικονομική Προσφορά')+(d.client?cv(d.client):'')+(d.no?cv(d.no):'')+cv('')+(d.date?cv(grDate(d.date)):'');
+  b+=p(t('Αξιότιμε κ. Ζερμπίνο,'),'<w:pageBreakBefore/>')+p()+p(t('Ενημερώνουμε πως σε συνέχεια σχετικού αιτήματός σας'+(d.subj?' για «'+d.subj+'»':'')+(where?' στις εγκαταστάσεις του πελάτη '+where:'')+', διαμορφώσαμε την κάτωθι προσφορά:'))+p();
+  if(td)b+=p(t('Τεχνική περιγραφή',BU),'<w:keepNext/>')+td.split('\n').filter(x=>x.trim()).map(x=>p(t(x))).join('');
+  b+=table([9894],-572,['<w:tr>'+cell(9894,p(t('Οικονομική Πρόταση',B),'<w:keepNext/>'),1)+'</w:tr>'])+p(t('Για τις ανωτέρω εργασίες τα κόστη αναλύονται ως εξής:'),'<w:keepNext/>');
+  b+=table(W,-604,[row(['ΑΑ','ΕΡΓΑΣΙΑ','ΚΑ','ΚΟΣΤΟΣ'],638,{g:1}),...list.map((r,i)=>row([String(i+1),...r],list.length>3?424:748)),row(['','ΣΥΝΟΛΟ','',money(d.c.net)+pv],424,{b:1})])+p();
+  const notes=[...(d.c.vat===0?[]:['Στα ανωτέρω κόστη δεν συμπεριλαμβάνεται ΦΠΑ']),...flatNotes(d)];
+  if(notes.length)b+=p(t('Παρατηρήσεις:',BU),'<w:keepNext/>')+notes.map(x=>p(t(x),'<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>')).join('');
+  const who=d.signer||d.p_contact,sg=who&&nmKey(who)===nmKey(techCode(d.tech))?'':who;
+  b+=p()+p(t('Είμαστε στη διάθεσή σας για οποιαδήποτε περαιτέρω διευκρίνιση.'),'<w:keepNext/>')+(d.sig?p(await pic(d.sig,190,75),'<w:keepNext/>'):'')+['3D Facility Management IKE',sg&&sg.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),'ΗΛΕΚΤΡΟΜΗΧΑΝΟΛΟΓΙΚΕΣ ΕΦΑΡΜΟΓΕΣ','Ταϋγέτου 25, Χαλάνδρι - 15234'].filter(Boolean).map((x,i,a)=>p(t(x),i<a.length-1?'<w:keepNext/>':'')).join('');
+  for(let i=0;i<photos.length;i++)b+=(i?'':p(t('Φωτογραφίες',BU),'<w:keepNext/><w:pageBreakBefore/>'))+p(await pic(photos[i].src,550,430),'<w:jc w:val="center"/>');
+  const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="'+XR+'" xmlns:wp="'+XA+'wordprocessingDrawing"',w=XCT+'wordprocessingml.';
+  return zipStore([
+    ['[Content_Types].xml',XH+'<Types xmlns="'+XP+'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="'+w+'document.main+xml"/><Override PartName="/word/styles.xml" ContentType="'+w+'styles+xml"/><Override PartName="/word/numbering.xml" ContentType="'+w+'numbering+xml"/></Types>'],
+    ['_rels/.rels',XH+'<Relationships xmlns="'+XP+'relationships"><Relationship Id="rId1" Type="'+XR+'/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ['word/document.xml',XH+'<w:document '+NS+'><w:body>'+b+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1800" w:bottom="1440" w:left="1800" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>'],
+    ['word/styles.xml',XH+'<w:styles '+NS+'><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:eastAsia="Aptos" w:cs="Arial"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="el-GR"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="a"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>'],
+    ['word/numbering.xml',XH+'<w:numbering '+NS+'><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>'],
+    ['word/_rels/document.xml.rels',XH+'<Relationships xmlns="'+XP+'relationships"><Relationship Id="rIdS" Type="'+XR+'/styles" Target="styles.xml"/><Relationship Id="rIdN" Type="'+XR+'/numbering" Target="numbering.xml"/>'+media.map((m,i)=>'<Relationship Id="rIm'+(i+1)+'" Type="'+XR+'/image" Target="media/i'+(i+1)+'.'+m[0]+'"/>').join('')+'</Relationships>'],
+    ...media.map((m,i)=>['word/media/i'+(i+1)+'.'+m[0],m[1]])],w+'document')}
+/* Excel στη διάταξη της φόρμας προσφοράς, με ζωντανούς τύπους */
+async function makeXlsx(d){
+  const S={t:1,sec:2,lb:3,v:4,hd:5,c:6,q:7,m:8,tl:9,tm:10,pc:11,bl:12,bm:13,s:14},rows=[],mg=[],c=d.c;let R=0;
+  const cs=(col,v,s)=>v===undefined||v===null||v===''?'<c r="'+col+R+'" s="'+s+'"/>':typeof v==='object'?'<c r="'+col+R+'" s="'+s+'"><f>'+xmlT(v.f)+'</f><v>'+v.v+'</v></c>':typeof v==='number'?'<c r="'+col+R+'" s="'+s+'"><v>'+v+'</v></c>':'<c r="'+col+R+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xmlT(v)+'</t></is></c>';
+  const line=(cells,ht)=>{R++;rows.push('<row r="'+R+'"'+(ht?' ht="'+ht+'" customHeight="1"':'')+'>'+cells.map(x=>cs(...x)).join('')+'</row>');return R},gap=()=>{R++};
+  const hOf=(...a)=>{const n=Math.max(...a.map(([s,w])=>String(s||'').split('\n').reduce((k,l)=>k+Math.max(1,Math.ceil(l.length/w)),0)));return n>1?n*13.5+2:15};
+  const L='ABCDEFGH'.split(''),sec=x=>line(L.map((k,i)=>[k,i?'':x,S.sec]),16.5),wide=(a,b)=>{line([['B',a,S.lb],...L.slice(2).map((k,i)=>[k,i?'':b,S.v])],hOf([a,36],[b,92]));mg.push('C'+R+':H'+R)};
+  line([['A',d.from,S.t]],22);[d.p_act,d.p_addr,[d.p_afm&&'ΑΦΜ / ΔΟΥ: '+d.p_afm,d.p_gemi&&'Αρ. ΓΕΜΗ: '+d.p_gemi].filter(Boolean).join(' – '),[d.p_tel&&'Τηλ.: '+d.p_tel,d.p_mail&&'Email: '+d.p_mail].filter(Boolean).join(' – ')].filter(Boolean).forEach(x=>line([['A',x,S.s]]));
+  gap();line([['A','ΟΙΚΟΝΟΜΙΚΗ ΠΡΟΣΦΟΡΑ',S.t]],22);gap();
+  let k=0;const H=x=>sec(++k+'. '+x);
+  H('ΣΤΟΙΧΕΙΑ ΠΡΟΣΦΟΡΑΣ');[['Αριθμός προσφοράς',d.no],['Ημερομηνία προσφοράς',grDate(d.date)],['Πελάτης / έργο',d.client],['Διεύθυνση έργου',d.addr],['Σύντομη περιγραφή έργου',d.subj],['Τεχνική περιγραφή',d.tdesc]].filter(x=>x[1]).forEach(x=>wide(...x));gap();
+  const tab=(title,h,arr,foot,g,hh)=>{H(title);line([['A','Α/Α'],['B',h],['C','Μονάδα'],['D','Ποσότητα'],['E','Τιμή μονάδας'],['F','Σύνολο'],['G',g],['H',hh]].map(x=>[...x,S.hd]),28);const a=R+1;
+    arr.forEach((r,i)=>line([['A',i+1,S.c],['B',r.n,S.v],['C',r.u,S.v],['D',r.nq,S.q],['E',r.np,S.m],['F',r.v===null?'':{f:'ROUND(D'+(R+1)+'*E'+(R+1)+',2)',v:r.v},S.m],['G',r.g,S.v],['H',r.h,S.v]],hOf([r.n,36],[r.h,24],[r.g,18])));
+    const z=R;line(L.map(x=>[x,x==='B'?foot:x==='F'?{f:'SUM(F'+a+':F'+z+')',v:r2(arr.reduce((s,r)=>s+(r.v||0),0))}:'',x==='F'?S.tm:S.tl]),16);gap();return {a,z,t:z+1}};
+  const w=tab('ΕΡΓΑΣΙΕΣ','Περιγραφή εργασίας',d.w.map(r=>({...r,g:r.hr,h:r.cm})),'ΣΥΝΟΛΟ ΕΡΓΑΣΙΩΝ (χωρίς ΦΠΑ)','Εργατοώρες (εκτίμηση)','Σχόλια');
+  const m=d.m.length?tab('ΥΛΙΚΑ','Περιγραφή υλικού',d.m.map(r=>({...r,g:r.src?'Προμηθευτή':'Συνεργάτη',h:[r.br,r.av].filter(Boolean).join(' – ')})),'ΣΥΝΟΛΟ ΥΛΙΚΩΝ (χωρίς ΦΠΑ)','Υλικό συνεργάτη ή προμηθευτή','Μάρκα / μοντέλο, διαθεσιμότητα'):null;
+  H('ΣΥΝΟΨΗ ΚΟΣΤΟΥΣ');const s0=R+1,sum=(a,v,s=S.m,l=S.lb)=>{line([['B',a,l],['C',v,s],['D','',s]],hOf([a,36]));mg.push('C'+R+':D'+R);return R};
+  sum('Κόστος εργασιών',{f:'F'+w.t,v:c.work});if(c.misc)sum('Μικροϋλικά, αναλώσιμα, απρόοπτα',c.misc);
+  const sf=x=>'SUMIF(G'+m.a+':G'+m.z+',"'+x+'",F'+m.a+':F'+m.z+')';
+  if(m){sum('Κόστος υλικών (συνεργάτη)',{f:sf('Συνεργάτη'),v:c.mOwn});sum('Κόστος υλικών (προμηθευτή)',{f:sf('Προμηθευτή'),v:c.mSup})}
+  const n=sum('Σύνολο εργασιών και υλικών (χωρίς ΦΠΑ)',{f:'SUM(C'+s0+':C'+R+')',v:c.net},S.bm,S.bl);
+  if(c.vat!==null){const v=sum('Συντελεστής ΦΠΑ',c.vat/100,S.pc),a=sum('Ποσό ΦΠΑ',{f:'ROUND(C'+n+'*C'+v+',2)',v:c.va});sum('ΓΕΝΙΚΟ ΣΥΝΟΛΟ ΜΕ ΦΠΑ',{f:'C'+n+'+C'+a,v:c.gross},S.tm,S.tl)}gap();
+  let h='',acc=null;const flush=()=>{if(acc){wide(acc[0],acc[1].join('\n'));acc=null}};
+  for(const b of commonBlocks(d)){if(b.t==='h'){flush();if(h)gap();h=b.x;H(UPG(b.x))}else if(b.t==='kv')b.rows.forEach(r=>wide(r[0],r[1]));else if(b.t==='p'){flush();acc=[b.x,[]]}else if(b.t==='li'&&acc)acc[1].push(b.x)}flush();if(h)gap();
+  const who=d.signer||d.p_contact;if(who)wide('Ονοματεπώνυμο υπογράφοντος',who);
+  const pics=[];if(d.logo){const [x,y]=await imgDims(d.logo);if(x){const q=Math.min(165/x,78/y);pics.push([d.logo,Math.round(x*q*9525),Math.round(y*q*9525)])}}
+  const f=(o='')=>'<font>'+o+'<name val="Arial"/><family val="2"/></font>',al=(x,wr)=>'<alignment vertical="'+(wr==='c'?'center':'top')+'"'+(x?' horizontal="'+x+'"':'')+(wr===1?' wrapText="1"':'')+'/>',xf=(nf,fo,fi,b,a)=>'<xf numFmtId="'+nf+'" fontId="'+fo+'" fillId="'+fi+'" borderId="'+b+'" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'+a+'</xf>';
+  const styles='<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00\\ \\€"/><numFmt numFmtId="165" formatCode="0.##%"/></numFmts><fonts count="4">'+f('<sz val="10"/>')+f('<b/><sz val="16"/>')+f('<b/><sz val="11"/><color rgb="FFFFFFFF"/>')+f('<b/><sz val="10"/>')+'</fonts><fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+['184F95','F3F3F3','CDE2FB'].map(x=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+x+'"/></patternFill></fill>').join('')+'</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>'+['left','right','top','bottom'].map(x=>'<'+x+' style="thin"><color rgb="FFA4A4A4"/></'+x+'>').join('')+'<diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="15">'+[xf(0,0,0,0,al()),xf(0,1,0,0,al('','c')),xf(0,2,2,0,al('','c')),xf(0,0,0,1,al('',1)),xf(0,0,0,1,al('left',1)),xf(0,3,3,1,al('',1)),xf(0,0,0,1,al('center')),xf(0,0,0,1,al('right')),xf(164,0,0,1,al('right')),xf(0,3,4,1,al('',1)),xf(164,3,4,1,al('right')),xf(165,0,0,1,al('right')),xf(0,3,0,1,al('',1)),xf(164,3,0,1,al('right')),xf(0,0,0,0,al())].join('')+'</cellXfs></styleSheet>';
+  const x=XCT+'spreadsheetml.',ws=[5.4,36.3,13.7,10.5,13.7,13.7,18.7,25],lg=pics[0];
+  return zipStore([
+    ['[Content_Types].xml',XH+'<Types xmlns="'+XP+'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="'+x+'sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="'+x+'worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="'+x+'styles+xml"/>'+(lg?'<Override PartName="/xl/drawings/drawing1.xml" ContentType="'+XCT+'drawing+xml"/>':'')+'</Types>'],
+    ['_rels/.rels',XH+'<Relationships xmlns="'+XP+'relationships"><Relationship Id="rId1" Type="'+XR+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml',XH+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+XR+'"><sheets><sheet name="Προσφορά" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="0" fullCalcOnLoad="1"/></workbook>'],
+    ['xl/_rels/workbook.xml.rels',XH+'<Relationships xmlns="'+XP+'relationships"><Relationship Id="rId1" Type="'+XR+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+XR+'/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml',XH+styles],
+    ['xl/worksheets/sheet1.xml',XH+'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+XR+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="13.5"/><cols>'+ws.map((v,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+v+'" customWidth="1"/>').join('')+'</cols><sheetData>'+rows.join('')+'</sheetData><mergeCells count="'+mg.length+'">'+mg.map(r=>'<mergeCell ref="'+r+'"/>').join('')+'</mergeCells><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>'+(lg?'<drawing r:id="rId1"/>':'')+'</worksheet>'],
+    ...(lg?[['xl/worksheets/_rels/sheet1.xml.rels',XH+'<Relationships xmlns="'+XP+'relationships"><Relationship Id="rId1" Type="'+XR+'/drawing" Target="../drawings/drawing1.xml"/></Relationships>'],
+      ['xl/drawings/drawing1.xml',XH+'<xdr:wsDr xmlns:xdr="'+XA+'spreadsheetDrawing" xmlns:a="'+XA+'main" xmlns:r="'+XR+'"><xdr:oneCellAnchor><xdr:from><xdr:col>7</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>30000</xdr:rowOff></xdr:from><xdr:ext cx="'+lg[1]+'" cy="'+lg[2]+'"/>'+picXml(1,'rId1',lg[1],lg[2]).replace(/ xmlns:pic="[^"]+"/,'').replace(/pic:/g,'xdr:')+'<xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>'],
+      ['xl/drawings/_rels/drawing1.xml.rels',XH+'<Relationships xmlns="'+XP+'relationships"><Relationship Id="rId1" Type="'+XR+'/image" Target="../media/logo.'+imgExt(lg[0])+'"/></Relationships>'],['xl/media/logo.'+imgExt(lg[0]),b64u(lg[0])]]:[])],x+'sheet')}
+
 /* ===== δημιουργία ===== */
 function baseName(d){
   const safe=s=>s.replace(/[\\/:*?"<>|_]+/g,' ').replace(/\s+/g,' ').trim().slice(0,40).trim();
@@ -1516,7 +1606,8 @@ $('make').onclick=async()=>{
   try{
     const d=collect(),n=baseName(d),list=[['Προσφορά','QUOTATION '+n,doc1(d)]];
     outs=[];
-    for(const [title,name,bl] of list)outs.push({title,name,pdf:await makePdf(bl)});
+    const off=OFFICE.includes(techCode(d.tech));
+    for(const [title,name,bl] of list)outs.push({title,name,pdf:await makePdf(bl),xlsx:off?await makeXlsx(d):null,docx:off?await makeModuleDocx(d):null});
     /* μνήμη συσκευής: αριθμός, τιμές, επιλογές */
     if(d.no&&!foreign(d.no)){const sp=x=>/^(.*?)(\d+)\D*$/.exec(x||''),o=sp(lastNo()),n=sp(d.no);
       if(n&&!(o&&o[1]===n[1]&&+o[2]>+n[2]))store.set(noKey(),d.no)}autoNo='';
@@ -1529,7 +1620,7 @@ $('make').onclick=async()=>{
     $('miss').textContent=miss.length?'Δεν συμπληρώθηκαν: '+miss.join(', ')+'.':'';
     $('donet').textContent='Η ΠΡΟΣΦΟΡΑ ΕΙΝΑΙ ΕΤΟΙΜΗ';
     $('outs').replaceChildren(...outs.map(o=>{const w=document.createElement('div');w.className='out';const b=document.createElement('b'),h=document.createElement('div'),t=document.createElement('div');b.textContent=o.title;h.className='hint';h.textContent=o.name;
-      {const x=document.createElement('button');x.type='button';x.className='sec';x.textContent='Αποθήκευση PDF';x.onclick=()=>saveFile(o.pdf,o.name+'.pdf');t.append(x)}
+      t.className='saves';for(const [l,k] of [['Αποθήκευση PDF','pdf'],['Αποθήκευση Excel','xlsx'],['Αποθήκευση Word (MODULE)','docx']]){if(!o[k])continue;const x=document.createElement('button');x.type='button';x.className='sec';x.textContent=l;x.onclick=()=>saveFile(o[k],o.name+'.'+k);t.append(x)}
       w.append(b,h,t);return w}));
     $('shareall').textContent='Αποστολή PDF (Email, Viber κ.λπ.)';
     $('esub').value=['Προσφορά'+(d.no?' '+d.no:''),d.client,d.subj].filter(Boolean).join(' – ');
