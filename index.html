@@ -820,7 +820,7 @@ function makeCombo(id){
   el.addEventListener('change',()=>{if(PICK[id].after)PICK[id].after();if(['client','addr','tech'].includes(id))reprice()});
   el.addEventListener('blur',()=>setTimeout(()=>hideSugg(id),150));
   el.addEventListener('keydown',e=>{if(e.key==='Escape')hideSugg(id);
-    if(e.key==='Enter'&&!PICK[id].multi){const s=$(id+'_s'),f=s.querySelector('button');if(!s.hidden&&f){e.preventDefault();f.click()}}})}
+    if(e.key==='Enter'&&!PICK[id].multi){e.preventDefault();hideSugg(id);el.blur()}})}
 Object.keys(PICK).forEach(makeCombo);
 $('psearch').addEventListener('input',drawPick);
 $('psearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const f=$('ppick').querySelector('button');if(f)f.click()}});
