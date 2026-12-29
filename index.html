@@ -217,6 +217,7 @@ details.card>label{display:block}
       <label for="p_addr">Διεύθυνση</label><input id="p_addr">
       <label for="p_contact">Υπεύθυνος επικοινωνίας</label><input id="p_contact">
       <div class="row"><div><label for="p_tel">Τηλέφωνο</label><input id="p_tel" inputmode="tel"></div><div><label for="p_mail">Email</label><input id="p_mail" inputmode="email" autocapitalize="off"></div></div>
+      <label for="p_web">Ιστοσελίδα</label><input id="p_web" autocapitalize="off">
       <label for="p_bank">Τραπεζικός λογαριασμός</label><textarea id="p_bank" style="min-height:52px"></textarea>
       <label for="p_logo">Λογότυπο</label><input id="p_logo" type="file" accept="image/*"><div class="thumbs" id="logothumb"></div>
     </details>
@@ -626,7 +627,7 @@ function Pad(cv){
     img(){if(!signed)return '';const o=document.createElement('canvas');o.width=cv.width;o.height=cv.height;const c=o.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);return o.toDataURL('image/png')}}
 }
 const P3D={p_name:'THREE D 3D FACILITY MANAGEMENT ΙΚΕ',p_act:'Ηλεκτρομηχανολογικές εφαρμογές',p_afm:'801185063 / ΚΕΦΟΔΕ Αττικής',p_gemi:'151292302000',p_addr:'Ταϋγέτου 25, Χαλάνδρι 15234, Αθήνα',p_tel:'6936980458',logo:(COMPANIES.find(c=>c.name==='3DFM')||{}).logo||''};
-const PMPS={p_name:'ΠΑΠΑΚΩΣΤΟΠΟΥΛΟΣ ΜΙΧΑΗΛ ΑΝΔΡΕΑΣ',p_act:'Υδραυλικές εργασίες',p_afm:'102979581 / Αγίων Αναργύρων',p_tel:'6974393073'};
+const PMPS={p_name:'ΠΑΠΑΚΩΣΤΟΠΟΥΛΟΣ ΜΙΧΑΗΛ',p_act:'Υδραυλικές εγκαταστάσεις',p_afm:'102979581 / Αγίων Αναργύρων',p_addr:'Μυριώνη 1, Ίλιον 13121',p_tel:'6974393073',p_mail:'papakwstopoulos@gmail.com',p_web:'www.MpGas.gr'};
 /* έτοιμα στοιχεία ανά τεχνικό (κωδικός ή όνομα όπως στη λίστα) */
 const DEFPROF={'AMS':P3D,'Μάνεσης Ανδρέας / Υμέρ Δημήτρης':P3D,'MPS':PMPS,'Παπακωστόπουλος Μιχάλης / Μπουγέτσας Δημήτρης':PMPS,
   'ΑΙΔΙΝΗΣ':{p_name:'AIDINIS PUMPS Ι.Κ.Ε.',p_act:'Εμπόριο και Service Αντλητικών Μηχανών και Συστημάτων',p_afm:'803074230 / ΚΕΦΟΔΕ ΑΤΤΙΚΗΣ',p_gemi:'188766402000',p_addr:'Γράμμου 4, Μελίσσια 15127',p_tel:'2108030912',p_mail:'info@e-aidinis.gr'}};
@@ -648,7 +649,7 @@ const LISTS={
 const TITLES={p_act:'Δραστηριότητα',subj:'Περιγραφή έργου',misc:'Ποσό',vat:'ΦΠΑ',t_deliv:'Παράδοση υλικών',t_dur:'Διάρκεια εργασιών',t_crew:'Άτομα',t_hours:'Ωράριο',n_excl:'Δεν περιλαμβάνεται',n_prov:'Τι πρέπει να παρέχεται',n_extra:'Πρόσθετες εργασίες',n_other:'Παρατηρήσεις',o_valid:'Ισχύς',o_gw:'Εγγύηση εργασιών',o_gm:'Εγγύηση υλικών',o_pay:'Πληρωμή',o_adv:'Προκαταβολή'};
 const MULTI=['n_excl','n_prov','n_extra','n_other'];
 const IDS=['tech','client','addr','no','date','subj','tdesc','misc','vat','t_start','t_deliv','t_dur','t_crew','t_hours','n_excl','n_prov','n_extra','n_other','o_valid','o_gw','o_gm','o_pay','o_adv','signer'];
-const PROF=['p_name','p_act','p_afm','p_gemi','p_addr','p_contact','p_tel','p_mail','p_bank'];
+const PROF=['p_name','p_act','p_afm','p_gemi','p_addr','p_contact','p_tel','p_mail','p_web','p_bank'];
 
 const store={get(k){try{return localStorage.getItem('offers:'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('offers:'+k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem('offers:'+k)}catch(e){}}};
 const getJ=(k,d)=>{try{return JSON.parse(store.get(k))||d}catch(_){return d}},setJ=(k,v)=>store.set(k,JSON.stringify(v));
@@ -684,7 +685,7 @@ const PICK={
   client:{title:'Πελάτης',groups:()=>withHist('client','ΠΕΛΑΤΕΣ',CLIENTS.map(c=>c.name).sort(byEl)),live:onClient},
   addr:{title:'Διεύθυνση έργου',groups:()=>{const c=findClient();return c?[['ΔΙΕΥΘΥΝΣΕΙΣ ΠΕΛΑΤΗ',c.addrs]]:withHist('addr','ΟΛΕΣ ΟΙ ΔΙΕΥΘΥΝΣΕΙΣ',uniq(CLIENTS.flatMap(x=>x.addrs)).sort(byEl))}},
   tech:{title:'Τεχνικός',groups:()=>[...withHist('tech','ΣΥΧΝΟΙ',TECH_PIN).map(([l,x])=>[l,l==='ΔΙΚΑ ΣΟΥ'?x.filter(n=>!TECHS.includes(n)):x]),['ΟΛΟΙ ΟΙ ΑΛΛΟΙ',TECHS.filter(n=>!TECH_PIN.includes(n)).sort(byEl)]],after:()=>loadProf()}};
-PICK.signer={title:'Υπογράφων',groups:()=>{const n=crew(),l=uniq([$('p_contact').value.trim(),n,...(n.includes(' / ')?n.split(' / ').map(x=>x.trim()):[])].filter(Boolean));return [['ΤΕΧΝΙΚΟΣ',l],['ΔΙΚΑ ΣΟΥ',hist('sg:'+techCode($('tech').value)).filter(x=>!l.includes(x))]]}};
+PICK.signer={title:'Υπογράφων',groups:()=>{const n=crew(),l=uniq([$('p_contact').value.trim(),n,...(n.includes(' / ')?n.split(' / ').map(x=>x.trim()):[]),...(ALSO[techCode($('tech').value)]||[])].filter(Boolean));return [['ΤΕΧΝΙΚΟΣ',l],['ΔΙΚΑ ΣΟΥ',hist('sg:'+techCode($('tech').value)).filter(x=>!l.includes(x))]]}};
 for(const k in LISTS)PICK[k]={title:TITLES[k],multi:MULTI.includes(k),groups:()=>withHist(k,'ΕΠΙΛΟΓΕΣ',LISTS[k])};
 const CHEV='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 function hideSugg(id){const s=$(id+'_s');if(s){s.hidden=true;s.replaceChildren()}}
@@ -745,7 +746,8 @@ function drawLogo(){const t=$('logothumb');t.replaceChildren();if(!profLogo)retu
 function saveProf(){const o={};if(!curDef.logo)o.logo=profLogo;PROF.forEach(i=>{if(!curDef[i])o[i]=$(i).value.trim()});
   if(!setJ('p:'+profKey,o))say('Τα στοιχεία δεν αποθηκεύτηκαν στη συσκευή.','err');profSum();syncSigner()}
 /* υπογράφων: ο υπεύθυνος αν έχει δηλωθεί, αλλιώς το όνομα του τεχνικού (AMS → Μάνεσης / Υμέρ) */
-const SIGN={AMS:'Μάνεσης Ανδρέας'}; /* όπου υπογράφει συγκεκριμένο άτομο */
+const nmKey=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim(),onceName=(x,i,a)=>x&&a.findIndex(y=>nmKey(y)===nmKey(x))===i; /* ίδιο όνομα μία φορά, άσχετα από τόνους και κεφαλαία */
+const SIGN={AMS:'Μάνεσης Ανδρέας',MPS:'Παπακωστόπουλος Μιχαήλ'},ALSO={MPS:['Μπουγέτσας Δημήτρης']}; /* όπου υπογράφει συγκεκριμένο άτομο */
 function crew(){const t=$('tech').value.trim(),c=techCode(t);return t?(SIGN[c]||TECHS.find(x=>x!==c&&TFN[tkey(x)]===c&&/\s/.test(x))||t):''}
 function syncSigner(){const c=$('p_contact').value.trim()||crew();if(!$('signer').value||$('signer').value===autoSigner){$('signer').value=c;autoSigner=c}}
 function loadProf(){
@@ -888,7 +890,7 @@ const photoBlocks=()=>photos.length?[{t:'pg'},{t:'h',x:'Φωτογραφίες'}
 /* το έγγραφο της προσφοράς */
 function doc1(d){
   const c=d.c,B=[];
-  if(d.from)B.push({t:'lh',name:d.from,logo:d.logo,lines:[d.p_act,d.p_addr,d.p_afm&&'ΑΦΜ / ΔΟΥ: '+d.p_afm,d.p_gemi&&'Αρ. ΓΕΜΗ: '+d.p_gemi,[d.p_tel&&'Τηλ.: '+d.p_tel,d.p_mail&&'Email: '+d.p_mail].filter(Boolean).join(' – ')].filter(Boolean)});
+  if(d.from)B.push({t:'lh',name:d.from,logo:d.logo,lines:[d.p_act,d.p_addr,d.p_afm&&'ΑΦΜ / ΔΟΥ: '+d.p_afm,d.p_gemi&&'Αρ. ΓΕΜΗ: '+d.p_gemi,[d.p_tel&&'Τηλ.: '+d.p_tel,d.p_mail&&'Email: '+d.p_mail].filter(Boolean).join(' – '),d.p_web].filter(Boolean)});
   B.push({t:'bar',x:'ΟΙΚΟΝΟΜΙΚΗ ΠΡΟΣΦΟΡΑ'});
   B.push(...kv([['Αριθμός προσφοράς',d.no],['Ημερομηνία',grDate(d.date)],['Πελάτης / έργο',d.client],['Διεύθυνση έργου',d.addr],['Θέμα',d.subj]]));
   B.push({t:'p',x:'Σας ευχαριστούμε για τη ζήτησή σας και σας υποβάλλουμε την παρακάτω προσφορά.'});
@@ -898,7 +900,7 @@ function doc1(d){
   if(d.m.length)B.push({t:'h',x:'Υλικά'},tbl([...base,{k:'br',h:'Μάρκα / μοντέλο',w:15},{k:'av',h:'Διαθεσιμότητα',w:14}],d.m,[['Σύνολο υλικών',money(r2(c.mOwn+c.mSup))]]));
   B.push({t:'h',x:'Σύνοψη κόστους'},{t:'kv',box:1,right:1,rows:[...sumRows(c).map(([a,b])=>[a,eur(b)]),['Σύνολο χωρίς ΦΠΑ',eur(c.net),c.vat===null],...(c.vat===null?[]:[['ΦΠΑ '+qf(c.vat)+'%',eur(c.va)],['Γενικό σύνολο με ΦΠΑ',eur(c.gross),true]])]});
   if(c.vat===null)B.push({t:'p',x:'Οι τιμές δεν περιλαμβάνουν ΦΠΑ.'});
-  B.push(...commonBlocks(d),...(d.signer||d.p_contact||d.from||d.sig?[{t:'sg',right:1,lines:['Με εκτίμηση',d.signer||d.p_contact,d.from].filter((x,i,a)=>x&&a.indexOf(x)===i),img:d.sig}]:[]),...photoBlocks());return B}
+  B.push(...commonBlocks(d),...(d.signer||d.p_contact||d.from||d.sig?[{t:'sg',right:1,lines:['Με εκτίμηση',d.signer||d.p_contact,d.from].filter(onceName),img:d.sig}]:[]),...photoBlocks());return B}
 /* ===== PDF ===== */
 function blockHtml(b){const e=esc;switch(b.t){
   case 'lh':return '<div class="lh'+(b.logo?' l':'')+'">'+(b.logo?'<img src="'+b.logo+'">':'')+'<b>'+e(b.name)+'</b>'+b.lines.map(e).join('<br>')+'</div>';
@@ -1017,7 +1019,7 @@ $('make').onclick=async()=>{
       w.append(b,h,t);return w}));
     $('shareall').textContent=outs.length>1?'Αποστολή και των δύο (Email, Viber κ.λπ.)':'Αποστολή PDF (Email, Viber κ.λπ.)';
     $('esub').value=['Προσφορά'+(d.no?' '+d.no:''),d.client,d.subj].filter(Boolean).join(' – ');
-    $('ebody').value='Καλησπέρα σας,\n\nσας αποστέλλουμε συνημμένη την προσφορά μας'+(d.subj?' για: '+d.subj:'')+(d.client?' ('+[d.client,d.addr].filter(Boolean).join(', ')+')':'')+'.\n\nΜε εκτίμηση,\n'+[d.signer,d.from].filter((x,i,a)=>x&&a.indexOf(x)===i).join('\n');
+    $('ebody').value='Καλησπέρα σας,\n\nσας αποστέλλουμε συνημμένη την προσφορά μας'+(d.subj?' για: '+d.subj:'')+(d.client?' ('+[d.client,d.addr].filter(Boolean).join(', ')+')':'')+'.\n\nΜε εκτίμηση,\n'+[d.signer,d.from].filter(onceName).join('\n');
     $('done').hidden=false;say('✓ Έτοιμο.','ok');$('done').scrollIntoView({block:'start'});
   }catch(e){console.error(e);say('Δεν δημιουργήθηκε η προσφορά. Δοκίμασε με λιγότερες φωτογραφίες.','err')}
   finally{$('make').disabled=false}};
