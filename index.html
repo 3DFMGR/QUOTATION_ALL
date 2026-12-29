@@ -745,7 +745,8 @@ function drawLogo(){const t=$('logothumb');t.replaceChildren();if(!profLogo)retu
 function saveProf(){const o={};if(!curDef.logo)o.logo=profLogo;PROF.forEach(i=>{if(!curDef[i])o[i]=$(i).value.trim()});
   if(!setJ('p:'+profKey,o))say('Τα στοιχεία δεν αποθηκεύτηκαν στη συσκευή.','err');profSum();syncSigner()}
 /* υπογράφων: ο υπεύθυνος αν έχει δηλωθεί, αλλιώς το όνομα του τεχνικού (AMS → Μάνεσης / Υμέρ) */
-function crew(){const t=$('tech').value.trim(),c=techCode(t);return t?(TECHS.find(x=>x!==c&&TFN[tkey(x)]===c&&/\s/.test(x))||t):''}
+const SIGN={AMS:'Μάνεσης Ανδρέας'}; /* όπου υπογράφει συγκεκριμένο άτομο */
+function crew(){const t=$('tech').value.trim(),c=techCode(t);return t?(SIGN[c]||TECHS.find(x=>x!==c&&TFN[tkey(x)]===c&&/\s/.test(x))||t):''}
 function syncSigner(){const c=$('p_contact').value.trim()||crew();if(!$('signer').value||$('signer').value===autoSigner){$('signer').value=c;autoSigner=c}}
 function loadProf(){
   const k=pkey();if(k===profKey&&profKey)return;if(profKey)$('signer').value='';
