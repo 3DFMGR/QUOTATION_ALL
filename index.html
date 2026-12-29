@@ -684,6 +684,7 @@ const PICK={
   client:{title:'Πελάτης',groups:()=>withHist('client','ΠΕΛΑΤΕΣ',CLIENTS.map(c=>c.name).sort(byEl)),live:onClient},
   addr:{title:'Διεύθυνση έργου',groups:()=>{const c=findClient();return c?[['ΔΙΕΥΘΥΝΣΕΙΣ ΠΕΛΑΤΗ',c.addrs]]:withHist('addr','ΟΛΕΣ ΟΙ ΔΙΕΥΘΥΝΣΕΙΣ',uniq(CLIENTS.flatMap(x=>x.addrs)).sort(byEl))}},
   tech:{title:'Τεχνικός',groups:()=>[...withHist('tech','ΣΥΧΝΟΙ',TECH_PIN).map(([l,x])=>[l,l==='ΔΙΚΑ ΣΟΥ'?x.filter(n=>!TECHS.includes(n)):x]),['ΟΛΟΙ ΟΙ ΑΛΛΟΙ',TECHS.filter(n=>!TECH_PIN.includes(n)).sort(byEl)]],after:()=>loadProf()}};
+PICK.signer={title:'Υπογράφων',groups:()=>{const n=crew(),l=uniq([$('p_contact').value.trim(),n,...(n.includes(' / ')?n.split(' / ').map(x=>x.trim()):[])].filter(Boolean));return [['ΤΕΧΝΙΚΟΣ',l],['ΔΙΚΑ ΣΟΥ',hist('sg:'+techCode($('tech').value)).filter(x=>!l.includes(x))]]}};
 for(const k in LISTS)PICK[k]={title:TITLES[k],multi:MULTI.includes(k),groups:()=>withHist(k,'ΕΠΙΛΟΓΕΣ',LISTS[k])};
 const CHEV='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 function hideSugg(id){const s=$(id+'_s');if(s){s.hidden=true;s.replaceChildren()}}
@@ -743,9 +744,11 @@ function drawLogo(){const t=$('logothumb');t.replaceChildren();if(!profLogo)retu
   i.src=profLogo;i.alt='Λογότυπο';i.style.objectFit='contain';x.type='button';x.textContent='×';x.setAttribute('aria-label','Αφαίρεση λογοτύπου');x.onclick=()=>{profLogo='';drawLogo();saveProf()};d.append(i,x);t.append(d)}
 function saveProf(){const o={};if(!curDef.logo)o.logo=profLogo;PROF.forEach(i=>{if(!curDef[i])o[i]=$(i).value.trim()});
   if(!setJ('p:'+profKey,o))say('Τα στοιχεία δεν αποθηκεύτηκαν στη συσκευή.','err');profSum();syncSigner()}
-function syncSigner(){const c=$('p_contact').value.trim();if(!$('signer').value||$('signer').value===autoSigner){$('signer').value=c;autoSigner=c}}
+/* υπογράφων: ο υπεύθυνος αν έχει δηλωθεί, αλλιώς το όνομα του τεχνικού (AMS → Μάνεσης / Υμέρ) */
+function crew(){const t=$('tech').value.trim(),c=techCode(t);return t?(TECHS.find(x=>x!==c&&TFN[tkey(x)]===c&&/\s/.test(x))||t):''}
+function syncSigner(){const c=$('p_contact').value.trim()||crew();if(!$('signer').value||$('signer').value===autoSigner){$('signer').value=c;autoSigner=c}}
 function loadProf(){
-  const k=pkey();if(k===profKey&&profKey)return;
+  const k=pkey();if(k===profKey&&profKey)return;if(profKey)$('signer').value='';
   const df=DEFPROF[Object.keys(DEFPROF).find(n=>tkey(n)===tkey(k))],sv=getJ('p:'+k,null),s=sv||df?{...sv,...df}:null;curDef=df||{};
   if(s||profKey){PROF.forEach(i=>$(i).value=s&&s[i]||'');profLogo=s&&s.logo||''}
   const adopt=!s&&!profKey&&PROF.some(i=>$(i).value);profKey=k;if(adopt)saveProf();
@@ -1003,6 +1006,7 @@ $('make').onclick=async()=>{
     const pr=getJ('prices',{});[...works,...mats].forEach(r=>{if(r.n.value.trim()){remember(r.type==='w'?wHist():r.type,r.n.value);if(r.p.value.trim())pr[priceKey(r.type,r.n.value)]={p:r.p.value.trim(),u:r.u.value.trim()}}if(r.br)remember('br',r.br.value);if(r.av)remember('av',r.av.value)});setJ('prices',pr);
     const bl=getJ('bld',{});works.forEach(r=>{const k=r.n.value.trim()&&bldKey(r.n.value),v=num(r.p.value);if(!k||v===null)return;const w=workOf(r.n.value),b=bldStd(r.n.value),std=b!==null?b:w?w[2]:null;if(std===v)delete bl[k];else bl[k]=money(v)});setJ('bld',bl);
     ['client','addr','tech',...Object.keys(LISTS).filter(k=>!MULTI.includes(k))].forEach(k=>remember(k,$(k).value));
+    remember('sg:'+techCode($('tech').value),$('signer').value);
     MULTI.forEach(k=>$(k).value.split('\n').forEach(l=>remember(k,l)));
     const miss=[['Στοιχεία τεχνικού',d.p_name],['Πελάτης',d.client],['Διεύθυνση έργου',d.addr],['Περιγραφή εργασίας',d.w[0].n!=='Εργασία'],['Τιμή σε υλικό',d.m.every(r=>r.v!==null)],['Τιμή σε εργασία',d.w.every(r=>r.v!==null)]].filter(x=>!x[1]).map(x=>x[0]);
     $('miss').textContent=miss.length?'Δεν συμπληρώθηκαν: '+miss.join(', ')+'.':'';
